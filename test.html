@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text-to-Speech Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            background: #e9ecef;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 Text-to-Speech Test & Diagnostics</h1>
+    
+    <div class="test-section">
+        <h2>1. Browser Compatibility Check</h2>
+        <div id="browserStatus" class="status">Checking...</div>
+        <button onclick="checkBrowserSupport()">Check Browser Support</button>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Voice Detection</h2>
+        <div id="voiceStatus" class="status">Click to check available voices</div>
+        <button onclick="checkVoices()">Check Available Voices</button>
+        <button onclick="loadVoices()">Load Voices</button>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Simple Text-to-Speech Test</h2>
+        <textarea id="testText" placeholder="Enter some text to test...">Hello, this is a test of the text to speech functionality.</textarea>
+        <br>
+        <button onclick="speakText()">Speak Text</button>
+        <button onclick="stopSpeaking()">Stop Speaking</button>
+        <div id="speechStatus" class="status">Ready to test</div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Advanced Test</h2>
+        <button onclick="testAdvancedFeatures()">Test Advanced Features</button>
+        <div id="advancedStatus" class="status">Click to test advanced features</div>
+    </div>
+
+    <div class="test-section">
+        <h2>5. Console Logs</h2>
+        <p>Open your browser's Developer Tools (F12) and check the Console tab for detailed error messages.</p>
+        <button onclick="logTestInfo()">Log Test Information</button>
+    </div>
+
+    <script>
+        // Browser support check
+        function checkBrowserSupport() {
+            const status = document.getElementById('browserStatus');
+            
+            if (typeof window.speechSynthesis === 'undefined') {
+                status.innerHTML = '❌ Speech synthesis NOT supported in this browser';
+                status.className = 'status error';
+                return false;
+            }
+            
+            if (typeof window.SpeechSynthesisUtterance === 'undefined') {
+                status.innerHTML = '❌ SpeechSynthesisUtterance NOT supported in this browser';
+                status.className = 'status error';
+                return false;
+            }
+            
+            status.innerHTML = '✅ Speech synthesis is supported in this browser';
+            status.className = 'status success';
+            return true;
+        }
+
+        // Check available voices
+        function checkVoices() {
+            const status = document.getElementById('voiceStatus');
+            
+            if (!checkBrowserSupport()) {
+                return;
+            }
+            
+            const voices = window.speechSynthesis.getVoices();
+            const englishVoices = voices.filter(voice => voice.lang.startsWith('en'));
+            
+            if (voices.length === 0) {
+                status.innerHTML = '⚠️ No voices detected. This might be a browser issue.';
+                status.className = 'status error';
+            } else if (englishVoices.length === 0) {
+                status.innerHTML = `⚠️ ${voices.length} voices found, but none are English. Available: ${voices.map(v => v.lang).join(', ')}`;
+                status.className = 'status error';
+            } else {
+                status.innerHTML = `✅ ${voices.length} total voices, ${englishVoices.length} English voices found`;
+                status.className = 'status success';
+            }
+        }
+
+        // Load voices (some browsers need this)
+        function loadVoices() {
+            const status = document.getElementById('voiceStatus');
+            status.innerHTML = 'Loading voices...';
+            
+            // Force voice loading in some browsers
+            window.speechSynthesis.getVoices();
+            
+            setTimeout(() => {
+                checkVoices();
+            }, 1000);
+        }
+
+        // Simple text-to-speech test
+        function speakText() {
+            const status = document.getElementById('speechStatus');
+            const text = document.getElementById('testText').value;
+            
+            if (!text.trim()) {
+                status.innerHTML = '❌ Please enter some text to speak';
+                status.className = 'status error';
+                return;
+            }
+            
+            if (!checkBrowserSupport()) {
+                return;
+            }
+            
+            try {
+                // Stop any current speech
+                window.speechSynthesis.cancel();
+                
+                // Create utterance
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                
+                // Set event handlers
+                utterance.onstart = () => {
+                    status.innerHTML = '🎤 Speaking...';
+                    status.className = 'status success';
+                };
+                
+                utterance.onend = () => {
+                    status.innerHTML = '✅ Speech completed';
+                    status.className = 'status success';
+                };
+                
+                utterance.onerror = (event) => {
+                    status.innerHTML = `❌ Speech error: ${event.error}`;
+                    status.className = 'status error';
+                };
+                
+                // Speak
+                window.speechSynthesis.speak(utterance);
+                
+            } catch (error) {
+                status.innerHTML = `❌ Error: ${error.message}`;
+                status.className = 'status error';
+                console.error('Speech error:', error);
+            }
+        }
+
+        // Stop speaking
+        function stopSpeaking() {
+            const status = document.getElementById('speechStatus');
+            window.speechSynthesis.cancel();
+            status.innerHTML = '⏹️ Speech stopped';
+            status.className = 'status';
+        }
+
+        // Test advanced features
+        function testAdvancedFeatures() {
+            const status = document.getElementById('advancedStatus');
+            
+            if (!checkBrowserSupport()) {
+                return;
+            }
+            
+            try {
+                const voices = window.speechSynthesis.getVoices();
+                const englishVoices = voices.filter(voice => voice.lang.startsWith('en'));
+                
+                if (englishVoices.length > 0) {
+                    const testUtterance = new SpeechSynthesisUtterance('Testing advanced features');
+                    testUtterance.voice = englishVoices[0];
+                    testUtterance.rate = 1.5;
+                    testUtterance.pitch = 1.2;
+                    
+                    testUtterance.onend = () => {
+                        status.innerHTML = '✅ Advanced features test completed successfully';
+                        status.className = 'status success';
+                    };
+                    
+                    testUtterance.onerror = (event) => {
+                        status.innerHTML = `❌ Advanced features test failed: ${event.error}`;
+                        status.className = 'status error';
+                    };
+                    
+                    window.speechSynthesis.speak(testUtterance);
+                } else {
+                    status.innerHTML = '⚠️ No English voices available for advanced testing';
+                    status.className = 'status error';
+                }
+                
+            } catch (error) {
+                status.innerHTML = `❌ Advanced features test error: ${error.message}`;
+                status.className = 'status error';
+            }
+        }
+
+        // Log test information
+        function logTestInfo() {
+            console.log('=== Text-to-Speech Test Information ===');
+            console.log('User Agent:', navigator.userAgent);
+            console.log('Speech Synthesis Support:', typeof window.speechSynthesis !== 'undefined');
+            console.log('SpeechSynthesisUtterance Support:', typeof window.SpeechSynthesisUtterance !== 'undefined');
+            
+            if (window.speechSynthesis) {
+                console.log('Speech Synthesis Object:', window.speechSynthesis);
+                console.log('Available Voices:', window.speechSynthesis.getVoices());
+                console.log('Speaking Status:', window.speechSynthesis.speaking);
+                console.log('Paused Status:', window.speechSynthesis.paused);
+            }
+            
+            console.log('=====================================');
+        }
+
+        // Auto-check on page load
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                checkBrowserSupport();
+                loadVoices();
+            }, 500);
+        });
+
+        // Listen for voice changes
+        if (window.speechSynthesis) {
+            window.speechSynthesis.addEventListener('voiceschanged', () => {
+                console.log('Voices changed event fired');
+                checkVoices();
+            });
+        }
+    </script>
+</body>
+</html>

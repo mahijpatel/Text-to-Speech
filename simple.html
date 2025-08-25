@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Simple Text-to-Speech</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            color: #333;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 30px;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #555;
+        }
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: vertical;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .control-group {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        select, input[type="range"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-top: 5px;
+        }
+        .buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-play {
+            background: #28a745;
+            color: white;
+        }
+        .btn-play:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+        .btn-stop {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-stop:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+        .btn-replay {
+            background: #ffc107;
+            color: #212529;
+        }
+        .btn-replay:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+        }
+        .btn-clear {
+            background: #6c757d;
+            color: white;
+        }
+        .btn-clear:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .word-count {
+            text-align: right;
+            color: #666;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        @media (max-width: 600px) {
+            .controls {
+                grid-template-columns: 1fr;
+            }
+            .buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+            button {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Simple Text-to-Speech (English only)</h1>
+
+        <div class="input-group">
+            <label for="textInput">Enter your text:</label>
+            <textarea 
+                id="textInput" 
+                placeholder="Type or paste your English text here...">Hello! This is a simple English text-to-speech test. Try typing your own text and click the speak button.</textarea>
+            <div class="word-count">
+                <span id="wordCount">0</span> words
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="voiceSelect">Voice:</label>
+                <select id="voiceSelect" disabled>
+                    <option value="">Loading voices...</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="speedControl">Speed: <span id="speedValue">1.0</span>x</label>
+                <input 
+                    type="range" 
+                    id="speedControl" 
+                    min="0.5" 
+                    max="2.0" 
+                    step="0.1" 
+                    value="1.0"
+                >
+            </div>
+        </div>
+
+        <div class="buttons">
+            <button id="speakBtn" class="btn-play" onclick="speakText()" disabled>
+                🎤 Speak Text
+            </button>
+            <button id="replayBtn" class="btn-replay" onclick="replayText()" disabled>
+                🔄 Replay
+            </button>
+            <button id="stopBtn" class="btn-stop" onclick="stopSpeaking()" disabled>
+                ⏹️ Stop
+            </button>
+            <button class="btn-clear" onclick="clearText()">
+                🗑️ Clear
+            </button>
+        </div>
+
+        <div id="status" class="status info">
+            Ready to speak! Type some text and select a voice.
+        </div>
+    </div>
+
+    <script>
+        let currentUtterance = null;
+        let isSpeaking = false;
+        let voices = [];
+
+        function loadVoices() {
+            voices = window.speechSynthesis.getVoices() || [];
+            voices = voices.filter(voice => voice.lang.toLowerCase().startsWith('en'));
+            
+            const voiceSelect = document.getElementById('voiceSelect');
+            voiceSelect.innerHTML = '';
+
+            if (voices.length === 0) {
+                voiceSelect.disabled = true;
+                voiceSelect.innerHTML = '<option value="">No English voices found</option>';
+                updateStatus('No English voices found. Try refreshing or using a different browser.', 'error');
+                return;
+            }
+
+            voices.forEach(voice => {
+                const option = document.createElement('option');
+                option.value = voice.name;
+                option.text = `${voice.name} (${voice.lang})`;
+                voiceSelect.appendChild(option);
+            });
+            voiceSelect.disabled = false;
+            updateStatus(`${voices.length} voices loaded successfully!`, 'success');
+
+            document.getElementById('speakBtn').disabled = false;
+            document.getElementById('replayBtn').disabled = !document.getElementById('textInput').value.trim();
+        }
+
+        function speakText() {
+            const textInput = document.getElementById('textInput');
+            const voiceSelect = document.getElementById('voiceSelect');
+            const speedControl = document.getElementById('speedControl');
+            const text = textInput.value.trim();
+            if (!text) {
+                updateStatus('Please enter some text to speak.', 'error');
+                return;
+            }
+            if (!voices.length) {
+                updateStatus('No voices loaded.', 'error');
+                return;
+            }
+            // Stop ongoing speech before starting new
+            stopSpeaking();
+
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            const selectedVoice = voices.find(v => v.name === voiceSelect.value) || voices[0];
+            currentUtterance.voice = selectedVoice;
+            currentUtterance.lang = selectedVoice.lang;
+            currentUtterance.rate = parseFloat(speedControl.value);
+            currentUtterance.volume = 1.0;
+
+            currentUtterance.onstart = () => {
+                isSpeaking = true;
+                updateButtonStates();
+                updateStatus('Speaking...', 'info');
+            };
+            currentUtterance.onend = () => {
+                isSpeaking = false;
+                updateButtonStates();
+                updateStatus('Speech completed!', 'success');
+            };
+            currentUtterance.onerror = (e) => {
+                isSpeaking = false;
+                updateButtonStates();
+                updateStatus('Speech error occurred.', 'error');
+                console.error('Speech error:', e);
+            };
+
+            window.speechSynthesis.speak(currentUtterance);
+            updateButtonStates();
+        }
+
+        function stopSpeaking() {
+            if (window.speechSynthesis.speaking || window.speechSynthesis.paused) {
+                window.speechSynthesis.cancel();
+                isSpeaking = false;
+                updateButtonStates();
+                updateStatus('Speech stopped.', 'info');
+            }
+        }
+
+        function replayText() {
+            if (currentUtterance) {
+                stopSpeaking();
+                // Clone utterance for replay
+                const replayUtterance = new SpeechSynthesisUtterance(currentUtterance.text);
+                replayUtterance.voice = currentUtterance.voice;
+                replayUtterance.lang = currentUtterance.lang;
+                replayUtterance.rate = currentUtterance.rate;
+                replayUtterance.volume = currentUtterance.volume;
+
+                replayUtterance.onstart = () => {
+                    isSpeaking = true;
+                    updateButtonStates();
+                    updateStatus('Replaying...', 'info');
+                };
+                replayUtterance.onend = () => {
+                    isSpeaking = false;
+                    updateButtonStates();
+                    updateStatus('Replay completed!', 'success');
+                };
+                replayUtterance.onerror = (e) => {
+                    isSpeaking = false;
+                    updateButtonStates();
+                    updateStatus('Replay error occurred.', 'error');
+                    console.error('Replay error:', e);
+                };
+
+                currentUtterance = replayUtterance;
+                window.speechSynthesis.speak(replayUtterance);
+                updateButtonStates();
+            } else {
+                updateStatus('No speech to replay.', 'error');
+            }
+        }
+
+        function clearText() {
+            stopSpeaking();
+            document.getElementById('textInput').value = '';
+            updateWordCount();
+            updateStatus('Text cleared.', 'info');
+            updateButtonStates();
+        }
+
+        function updateWordCount() {
+            const text = document.getElementById('textInput').value.trim();
+            const wordCount = text.length === 0 ? 0 : text.split(/\s+/).length;
+            document.getElementById('wordCount').textContent = wordCount;
+            updateButtonStates();
+        }
+
+        function updateButtonStates() {
+            const text = document.getElementById('textInput').value.trim();
+            document.getElementById('speakBtn').disabled = isSpeaking || !text;
+            document.getElementById('replayBtn').disabled = isSpeaking || !currentUtterance;
+            document.getElementById('stopBtn').disabled = !isSpeaking;
+        }
+
+        function updateStatus(message, type='info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+
+        function preWarmSpeechSynthesis() {
+            try {
+                const utterance = new SpeechSynthesisUtterance('');
+                utterance.volume = 0;
+                window.speechSynthesis.speak(utterance);
+                window.speechSynthesis.cancel();
+            } catch(e) {
+                console.warn('Pre-warming failed:', e);
+            }
+        }
+
+        // Initialize load voices on voiceschanged event
+        if (window.speechSynthesis) {
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        // On page load
+        document.addEventListener('DOMContentLoaded', () => {
+            updateWordCount();
+            preWarmSpeechSynthesis();
+            loadVoices();
+        });
+
+        // Update word count on input
+        document.getElementById('textInput').addEventListener('input', updateWordCount);
+
+        // Update speed value display on slider change
+        document.getElementById('speedControl').addEventListener('input', (e) => {
+            document.getElementById('speedValue').textContent = e.target.value;
+        });
+    </script>
+</body>
+</html>

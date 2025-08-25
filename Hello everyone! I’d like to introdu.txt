@@ -1,0 +1,11 @@
+Hello everyone! I’d like to introduce you to a simple yet powerful web app I built — an English-only Text-to-Speech tool. 
+This app allows you to type any text and instantly hear it spoken aloud in clear, natural English. 
+You can customize the voice by adjusting the speed and pitch to suit your preferences.
+
+What makes this app unique is that it reads the text dynamically as you type or move your cursor, creating a smooth, interactive experience. 
+You can pause or stop the voice whenever you want, making it accessible and user-friendly.
+
+I built this using the browser’s built-in speech synthesis API, showcasing how modern web technologies can bring text to life through voice.
+ It’s perfect for accessibility, language learning, or just exploring how text and speech interact in real-time.
+
+Thanks for watching, and I’m excited to share more projects soon!
